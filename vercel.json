@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npx expo export --platform web",
+  "buildCommand": "pnpm exec expo export --platform web",
   "outputDirectory": "dist",
-  "installCommand": "npm install",
+  "installCommand": "pnpm install --no-frozen-lockfile",
   "framework": null,
   "rewrites": [
     { "source": "/((?!_expo|assets|sw\\.js|favicon|.*\\.[a-zA-Z0-9]+$).*)", "destination": "/index.html" }
