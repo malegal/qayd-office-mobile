@@ -17,7 +17,7 @@ async function queue(officeId: string, input: Parameters<typeof enqueueOperation
 }
 
 export function queueSession(officeId: string, input: { caseId: string; sessionDate: string; caseStatus?: string; decision?: string }) {
-  const finalDate = input.sessionDate.includes("T") ? input.sessionDate : `${input.sessionDate}T09:00:00`;
+  const finalDate = input.sessionDate.slice(0, 10);
   return queue(officeId, { officeId, entityType: "sessions", entityId: uuid(), operation: "insert", baseUpdatedAt: null, payload: { case_id: input.caseId, session_date: finalDate, case_status: input.caseStatus ?? "محدد", decision: input.decision ?? "" } });
 }
 
@@ -43,7 +43,7 @@ export async function queueSessionDecision(officeId: string, input: {
     attachment: input.attachment ?? null,
   });
 
-  const nextSessionDate = input.nextDate.includes("T") ? input.nextDate : `${input.nextDate}T09:00:00`;
+  const nextSessionDate = input.nextDate.slice(0, 10);
 
   const nextItem = await queue(officeId, {
     officeId,
