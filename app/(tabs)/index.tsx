@@ -20,8 +20,14 @@ export default function RollScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
   const [active, setActive] = useState<RollItem | null>(null);
   const offline = useOfflineSync(membership?.office_id);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2800);
+  };
 
   const load = useCallback(async (officeId: string) => {
     setError("");
@@ -53,6 +59,7 @@ export default function RollScreen() {
   const groups = useMemo(() => groupRoll(roll), [roll]);
 
   const isToday = dateKey === todayKey();
+  const isManager = membership?.role === "manager";
 
   if (loading) {
     return <ScreenContainer className="items-center justify-center"><ActivityIndicator color={colors.primary} /><Text className="text-sm text-muted mt-3">جارٍ تحميل رول اليوم...</Text></ScreenContainer>;
@@ -64,27 +71,42 @@ export default function RollScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
-        contentContainerStyle={{ paddingTop: 18, paddingBottom: 36 }}
+        contentContainerStyle={{ paddingTop: 18, paddingBottom: 48 }}
       >
         <View className="flex-row items-center justify-between mb-4" style={{ direction: "rtl" }}>
-          <View>
+          <View className="flex-1">
             <Text className="text-2xl font-bold text-foreground">رول اليوم</Text>
             <Text className="text-sm text-muted mt-1">{formatArabicDate(dateKey)}</Text>
           </View>
-          <Pressable onPress={() => router.push("/(tabs)/dashboard")} style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
-            <IconSymbol name="chart.bar.fill" size={24} color={colors.primary} />
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            {isManager ? (
+              <>
+                <Pressable onPress={() => router.push("/team")} style={({ pressed }) => [{ paddingHorizontal: 12, height: 42, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
+                  <IconSymbol name="person.crop.circle" size={18} color={colors.primary} />
+                  <Text className="text-xs font-bold" style={{ color: colors.primary }}>الفريق</Text>
+                </Pressable>
+                <Pressable onPress={() => router.push("/(tabs)/notifications")} style={({ pressed }) => [{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
+                  <IconSymbol name="bell.fill" size={20} color={colors.primary} />
+                </Pressable>
+              </>
+            ) : null}
+            <Pressable onPress={() => router.push("/(tabs)/dashboard")} style={({ pressed }) => [{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
+              <IconSymbol name="house.fill" size={20} color={colors.primary} />
+            </Pressable>
+          </View>
         </View>
 
         <View className="flex-row items-center justify-between mb-4" style={{ direction: "rtl" }}>
-          <Pressable onPress={() => setDateKey(shiftDateKey(dateKey, -1))} style={{ width: 44, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-            <IconSymbol name="chevron.left" size={22} color={colors.primary} />
+          <Pressable onPress={() => setDateKey(shiftDateKey(dateKey, -1))} style={{ paddingHorizontal: 12, height: 40, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+            <IconSymbol name="chevron.right" size={18} color={colors.primary} />
+            <Text className="text-xs font-bold" style={{ color: colors.foreground }}>السابق</Text>
           </Pressable>
-          <Pressable onPress={() => setDateKey(todayKey())} style={{ paddingHorizontal: 16, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: isToday ? colors.primary : colors.surface, borderWidth: 1, borderColor: colors.border }}>
+          <Pressable onPress={() => setDateKey(todayKey())} style={{ paddingHorizontal: 18, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: isToday ? colors.primary : colors.surface, borderWidth: 1, borderColor: isToday ? colors.primary : colors.border }}>
             <Text className="text-sm font-bold" style={{ color: isToday ? colors.background : colors.foreground }}>{isToday ? "اليوم" : "العودة لليوم"}</Text>
           </Pressable>
-          <Pressable onPress={() => setDateKey(shiftDateKey(dateKey, 1))} style={{ width: 44, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-            <IconSymbol name="chevron.right" size={22} color={colors.primary} />
+          <Pressable onPress={() => setDateKey(shiftDateKey(dateKey, 1))} style={{ paddingHorizontal: 12, height: 40, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+            <Text className="text-xs font-bold" style={{ color: colors.foreground }}>التالي</Text>
+            <IconSymbol name="chevron.left" size={18} color={colors.primary} />
           </Pressable>
         </View>
 
@@ -110,19 +132,28 @@ export default function RollScreen() {
                 <Text className="text-xs text-muted mr-2">· {group.circuit}</Text>
               </View>
               {group.items.map((item) => (
-                <RollCard key={item.session.id} item={item} colors={colors} canEdit={membership?.role === "manager" || !item.session.decision} onTransfer={() => setActive(item)} />
+                <RollCard key={item.session.id} item={item} colors={colors} canEdit={isManager || !item.session.decision} onTransfer={() => setActive(item)} />
               ))}
             </View>
           ))
         )}
       </ScrollView>
 
+      {toast ? (
+        <View style={{ position: "absolute", bottom: 18, left: 20, right: 20, backgroundColor: colors.success, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center", shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 8 }}>
+          <Text className="text-sm font-bold" style={{ color: "#fff" }}>{toast}</Text>
+        </View>
+      ) : null}
+
       <SessionDecisionModal
         visible={Boolean(active)}
         onClose={() => setActive(null)}
         officeId={membership?.office_id ?? ""}
         item={active}
-        onSubmitted={refresh}
+        onSubmitted={() => {
+          refresh();
+          showToast(offline.isOnline ? "تم حفظ القرار والترحيل بنجاح ✓" : "تم الحفظ محلياً وسيتم التزامن تلقائياً ✓");
+        }}
       />
     </ScreenContainer>
   );
