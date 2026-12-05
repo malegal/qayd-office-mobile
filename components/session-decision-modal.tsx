@@ -9,12 +9,13 @@ import { queueSessionDecision } from "@/lib/office-actions";
 import { shiftDateKey, todayKey, type RollItem } from "@/lib/office-roll";
 
 const STATUSES = ["مؤجلة", "حكم", "حجز للحكم", "مشطوبة", "موقوفة", "شطب جزئي"];
+const QUICK_PRESETS = [
+  { days: 7, label: "أسبوع" },
+  { days: 14, label: "أسبوعان" },
+  { days: 30, label: "شهر" },
+  { days: 60, label: "شهران" },
+] as const;
 
-/**
- * مودال «إثبات القرار والترحيل»:
- * يسجّل قرار الجلسة الحالية ويُنشئ الجلسة القادمة في خطوة واحدة،
- * مع إمكانية إرفاق صورة الرول. كل ما يُسجَّل يذهب إلى مركز اعتماد المالك.
- */
 export function SessionDecisionModal({
   visible,
   onClose,
@@ -106,7 +107,7 @@ export function SessionDecisionModal({
           : "تم الحفظ محليًا؛ ستُرسل العملية عند عودة الاتصال.",
       );
       onSubmitted?.();
-      setTimeout(() => onClose(), 900);
+      setTimeout(() => onClose(), 700);
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر حفظ القرار والترحيل.");
     } finally {
@@ -115,6 +116,7 @@ export function SessionDecisionModal({
   };
 
   const c = item?.case;
+  const baseDate = todayKey();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: "#0009", justifyContent: "flex-end" }}>
@@ -138,6 +140,31 @@ export function SessionDecisionModal({
             <Field label="قرار الجلسة *" value={decision} onChangeText={setDecision} placeholder="مثال: حجز للحكم / تأجيل لجلسة / شطب" multiline />
             <SelectField label="حالة الجلسة" value={caseStatus} options={STATUSES} onChange={setCaseStatus} />
             <DateField label="تاريخ الجلسة القادمة *" value={nextDate} onChange={setNextDate} />
+            <View className="flex-row mb-4" style={{ gap: 6 }}>
+              {QUICK_PRESETS.map((p) => {
+                const target = shiftDateKey(baseDate, p.days);
+                const selected = nextDate === target;
+                return (
+                  <Pressable
+                    key={p.days}
+                    onPress={() => setNextDate(target)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      borderRadius: 10,
+                      alignItems: "center",
+                      backgroundColor: selected ? colors.primary : colors.surface,
+                      borderWidth: 1,
+                      borderColor: selected ? colors.primary : colors.border,
+                    }}
+                  >
+                    <Text className="text-xs font-bold" style={{ color: selected ? colors.surface : colors.foreground }}>
+                      {p.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             <Field label="المطلوب في الجلسة القادمة" value={requiredAction} onChangeText={setRequiredAction} placeholder="مثال: تقديم مذكرة / إحضار أصل العقد" />
             <Field label="ملاحظات" value={notes} onChangeText={setNotes} placeholder="ملاحظة مختصرة (اختياري)" />
 
