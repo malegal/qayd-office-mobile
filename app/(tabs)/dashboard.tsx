@@ -11,6 +11,7 @@ import { getDashboardData, type DashboardData } from "@/lib/office-data";
 import { supabase } from "@/lib/supabase";
 import { getCaseDetails, type CaseDetails } from "@/lib/office-lists";
 import { canViewCaseCount } from "@/lib/office-permissions";
+import { disableBiometric, isBiometricEnabled, isBiometricSupported, registerBiometric } from "@/lib/biometric-lock";
 
 const statCards = [
   { key: "cases", label: "قضايا نشطة", icon: "briefcase.fill" as const },
@@ -28,7 +29,20 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [selectedCase, setSelectedCase] = useState<CaseDetails | null>(null);
+  const [bioSupported, setBioSupported] = useState(false);
+  const [bioEnabled, setBioEnabled] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  const [bioMsg, setBioMsg] = useState("");
   const offline = useOfflineSync(dashboard?.membership.office_id);
+
+  useEffect(() => {
+    Promise.all([isBiometricSupported(), isBiometricEnabled()])
+      .then(([sup, en]) => {
+        setBioSupported(sup);
+        setBioEnabled(en);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const loadDashboard = useCallback(async () => {
     if (!session) return;
@@ -62,8 +76,29 @@ export default function DashboardScreen() {
   }, [session, loadDashboard]);
 
   const handleSignOut = async () => {
+    await disableBiometric();
     await signOut();
     router.replace("/");
+  };
+
+  const toggleBiometric = async () => {
+    setBioBusy(true);
+    setBioMsg("");
+    try {
+      if (bioEnabled) {
+        await disableBiometric();
+        setBioEnabled(false);
+        setBioMsg("تم إيقاف قفل البصمة.");
+      } else {
+        await registerBiometric(session?.user?.email || dashboard?.membership.display_name || "مالك المكتب");
+        setBioEnabled(true);
+        setBioMsg("تم تفعيل فتح التطبيق ببصمة الإصبع بنجاح ✓");
+      }
+    } catch (e) {
+      setBioMsg(e instanceof Error ? e.message : "تعذر تفعيل البصمة.");
+    } finally {
+      setBioBusy(false);
+    }
   };
 
   if (authLoading || loading) {
@@ -85,7 +120,7 @@ export default function DashboardScreen() {
       >
         <View className="flex-row items-center justify-between mb-7" style={{ direction: "rtl" }}>
           <View>
-            <Text className="text-sm text-muted mb-1">صباح الخير</Text>
+            <Text className="text-sm text-muted mb-1">أهلاً بك</Text>
             <Text className="text-2xl font-bold text-foreground">{displayName}</Text>
           </View>
           {role === "manager" ? <Pressable onPress={() => router.push("/team")} style={({ pressed }) => [{ paddingHorizontal: 12, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}><Text className="text-xs font-bold" style={{ color: colors.primary }}>الفريق</Text></Pressable> : null}
@@ -94,20 +129,48 @@ export default function DashboardScreen() {
           </Pressable>
         </View>
 
+        {/* بطاقة قفل البصمة */}
+        <View className="rounded-2xl p-4 mb-4" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: bioEnabled ? colors.success : colors.border, direction: "rtl" }}>
+          <View className="flex-row items-center justify-between">
+            <View className="flex-1 ml-3">
+              <View className="flex-row items-center">
+                <IconSymbol name="lock.fill" size={18} color={bioEnabled ? colors.success : colors.primary} />
+                <Text className="text-sm font-bold text-foreground mr-2">الفتح ببصمة الإصبع</Text>
+              </View>
+              <Text className="text-xs text-muted mt-1">
+                {bioSupported
+                  ? bioEnabled
+                    ? "مُفعّل — سيطلب التطبيق البصمة عند الفتح أو بعد العودة من الخلفية."
+                    : "احمِ بيانات مكتبك بفتح التطبيق ببصمة هاتفك مباشرة."
+                  : "متاح على متصفح الهاتف عبر HTTPS (مثل رابط Vercel)."}
+              </Text>
+            </View>
+            <Pressable
+              onPress={toggleBiometric}
+              disabled={bioBusy}
+              style={{
+                backgroundColor: bioEnabled ? `${colors.error}18` : colors.primary,
+                borderRadius: 12,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                opacity: bioBusy ? 0.6 : 1,
+              }}
+            >
+              {bioBusy ? (
+                <ActivityIndicator color={bioEnabled ? colors.error : colors.background} size="small" />
+              ) : (
+                <Text className="text-xs font-bold" style={{ color: bioEnabled ? colors.error : colors.background }}>
+                  {bioEnabled ? "إيقاف" : "تفعيل"}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+          {bioMsg ? <Text className="text-xs font-bold mt-2" style={{ color: bioEnabled ? colors.success : colors.primary }}>{bioMsg}</Text> : null}
+        </View>
+
         <View className="rounded-2xl px-4 py-3 mb-5 flex-row items-center justify-between" style={{ backgroundColor: offline.isOnline ? `${colors.success}18` : `${colors.warning}22`, borderWidth: 1, borderColor: offline.isOnline ? `${colors.success}55` : `${colors.warning}66`, direction: "rtl" }}>
           <Text className="text-xs font-bold" style={{ color: offline.isOnline ? colors.success : colors.warning }}>{offline.isOnline ? "متصل — تتم المزامنة تلقائيًا" : "غير متصل — يمكنك متابعة العمل"}</Text>
           {offline.pending > 0 ? <Pressable onPress={offline.syncNow}><Text className="text-xs font-bold" style={{ color: colors.primary }}>{offline.pending} قيد الانتظار · مزامنة</Text></Pressable> : <Text className="text-xs text-muted">لا تغييرات معلقة</Text>}
-        </View>
-
-        <View className="rounded-3xl p-5 mb-5" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, direction: "rtl" }}>
-          <View className="flex-row items-center justify-between">
-            <View className="flex-1">
-              <Text className="text-xs mb-2" style={{ color: colors.primary }}>QAYD OFFICE</Text>
-              <Text className="text-2xl font-bold text-foreground">إدارة المكتب في مكان واحد</Text>
-              <Text className="text-sm mt-2 leading-6 text-muted">تابع الجلسات والمهام وسجّل ما يتم لحظة بلحظة.</Text>
-            </View>
-            <IconSymbol name="chart.bar.fill" size={48} color={colors.primary} />
-          </View>
         </View>
 
         {error ? <View className="rounded-2xl p-4 mb-5" style={{ backgroundColor: `${colors.error}18`, borderWidth: 1, borderColor: `${colors.error}55`, direction: "rtl" }}><Text className="text-sm" style={{ color: colors.error }}>{error}</Text><Pressable onPress={refresh} style={{ marginTop: 10, alignSelf: "flex-start" }}><Text className="text-sm font-bold" style={{ color: colors.primary }}>إعادة المحاولة</Text></Pressable></View> : null}
@@ -149,7 +212,7 @@ export default function DashboardScreen() {
 
         <Modal visible={Boolean(selectedCase)} transparent animationType="slide" onRequestClose={() => setSelectedCase(null)}><View style={{ flex: 1, backgroundColor: "#0008", justifyContent: "flex-end" }}><View style={{ maxHeight: "90%", backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, direction: "rtl" }}><Pressable onPress={() => setSelectedCase(null)} style={{ alignSelf: "flex-start", padding: 8 }}><Text style={{ color: colors.primary, fontWeight: "700" }}>إغلاق</Text></Pressable>{selectedCase ? <ScrollView><Text className="text-xl font-bold text-foreground mb-4">بيانات القضية</Text><Text className="text-base font-bold text-foreground">العميل: {selectedCase.case.client_name || "غير مسجل"}</Text><Text className="text-sm text-muted mt-2">الخصم: {selectedCase.case.opponent_name || "غير مسجل"}</Text><Text className="text-sm text-muted mt-2">رقم القضية: {selectedCase.case.case_number || "غير مسجل"}{selectedCase.case.case_year ? ` / ${selectedCase.case.case_year}` : ""}</Text><Text className="text-sm text-muted mt-2">المحكمة: {selectedCase.case.court_name || "غير مسجلة"}</Text><Text className="text-sm text-muted mt-2">الدائرة: {selectedCase.case.circuit || "غير مسجلة"}</Text><Text className="text-sm text-muted mt-2">الموضوع: {selectedCase.case.case_subject || "غير مسجل"}</Text><Text className="text-base font-bold text-foreground mt-5 mb-2">الجلسات</Text>{selectedCase.sessions.length ? selectedCase.sessions.map((session) => <View key={session.id} className="rounded-xl p-3 mb-2" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}><Text className="text-sm font-bold text-foreground">{session.session_date}</Text><Text className="text-xs text-muted mt-1">{session.case_status || "غير محددة"} · {session.decision || "لا يوجد قرار"}</Text></View>) : <Text className="text-sm text-muted">لا توجد جلسات.</Text>}</ScrollView> : null}</View></View></Modal>
 
-        <Pressable onPress={() => supabase.auth.signOut()} style={({ pressed }) => [{ alignItems: "center", paddingVertical: 18 }, pressed && { opacity: 0.6 }]}><Text className="text-sm font-bold" style={{ color: colors.error }}>تسجيل الخروج</Text></Pressable>
+        <Pressable onPress={handleSignOut} style={({ pressed }) => [{ alignItems: "center", paddingVertical: 18 }, pressed && { opacity: 0.6 }]}><Text className="text-sm font-bold" style={{ color: colors.error }}>تسجيل الخروج</Text></Pressable>
       </ScrollView>
     </ScreenContainer>
   );

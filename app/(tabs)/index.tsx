@@ -9,6 +9,7 @@ import { useColors } from "@/hooks/use-colors";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { getCases, getSessions, type CaseRow, type SessionRow } from "@/lib/office-lists";
 import { getCurrentMembership, type OfficeMembership } from "@/lib/office-data";
+import { dismissBiometricPrompt, isBiometricEnabled, isBiometricPromptDismissed, isBiometricSupported, registerBiometric } from "@/lib/biometric-lock";
 import {
   buildMonthRoll,
   buildRoll,
@@ -39,6 +40,8 @@ export default function RollScreen() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [active, setActive] = useState<RollItem | null>(null);
+  const [showBioBanner, setShowBioBanner] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
   const offline = useOfflineSync(membership?.office_id);
 
   const showToast = (msg: string) => {
@@ -58,6 +61,14 @@ export default function RollScreen() {
       setLoading(false);
       setRefreshing(false);
     }
+  }, []);
+
+  useEffect(() => {
+    Promise.all([isBiometricSupported(), isBiometricEnabled(), isBiometricPromptDismissed()])
+      .then(([sup, en, dis]) => {
+        if (sup && !en && !dis) setShowBioBanner(true);
+      })
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -234,6 +245,44 @@ export default function RollScreen() {
             {offline.pending > 0 ? ` · ${offline.pending} معلقة` : ""}
           </Text>
         </View>
+
+        {showBioBanner ? (
+          <View className="rounded-2xl p-3.5 mb-4 flex-row items-center justify-between" style={{ backgroundColor: "#101b2d", borderWidth: 1, borderColor: "#C9A24D", direction: "rtl" }}>
+            <View className="flex-1 ml-2">
+              <Text className="text-xs font-bold" style={{ color: "#C9A24D" }}>حماية تطبيق قيد بالبصمة</Text>
+              <Text className="text-xs mt-0.5" style={{ color: "#E2E8F0" }}>فعّل الفتح ببصمة الإصبع لهذا الهاتف.</Text>
+            </View>
+            <View className="flex-row items-center" style={{ gap: 6 }}>
+              <Pressable
+                disabled={bioBusy}
+                onPress={async () => {
+                  setBioBusy(true);
+                  try {
+                    await registerBiometric(membership?.display_name || "مالك المكتب");
+                    setShowBioBanner(false);
+                    showToast("تم تفعيل الفتح ببصمة الإصبع بنجاح ✓");
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "تعذر تفعيل البصمة.");
+                  } finally {
+                    setBioBusy(false);
+                  }
+                }}
+                style={{ backgroundColor: "#C9A24D", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 }}
+              >
+                <Text className="text-xs font-bold" style={{ color: "#101b2d" }}>{bioBusy ? "..." : "تفعيل"}</Text>
+              </Pressable>
+              <Pressable
+                onPress={async () => {
+                  await dismissBiometricPrompt();
+                  setShowBioBanner(false);
+                }}
+                style={{ paddingHorizontal: 8, paddingVertical: 7 }}
+              >
+                <Text className="text-xs" style={{ color: "#94A3B8" }}>لاحقاً</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
 
         {error ? (
           <View className="rounded-2xl p-4 mb-4" style={{ backgroundColor: `${colors.error}18`, borderWidth: 1, borderColor: `${colors.error}55`, direction: "rtl" }}>

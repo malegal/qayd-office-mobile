@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityIndicator, AppState, Platform, View } from "react-native";
 import { useEffect, useState } from "react";
 
+import { BiometricLockGate } from "@/components/biometric-lock-gate";
 import { HapticTab } from "@/components/haptic-tab";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
@@ -57,7 +58,7 @@ export default function TabLayout() {
   if (membership === null) return <Redirect href="/" />;
 
   return (
-    <>
+    <BiometricLockGate>
       <SyncRunner officeId={membership!.office_id} />
       <Tabs
         screenOptions={{
@@ -89,6 +90,6 @@ export default function TabLayout() {
         <Tabs.Screen name="legal-files" options={{ title: "الملفات القانونية", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="folder.badge.plus" color={color} /> }} />
         <Tabs.Screen name="pending" options={{ title: "المعلقة", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="clock.fill" color={color} /> }} />
       </Tabs>
-    </>
+    </BiometricLockGate>
   );
 }
