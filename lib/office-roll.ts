@@ -1,18 +1,49 @@
 import type { CaseRow, SessionRow } from "@/lib/office-lists";
 
-/** يعيد مفتاح التاريخ بصيغة YYYY-MM-DD. */
+/** يعيد مفتاح التاريخ بصيغة YYYY-MM-DD حسب التوقيت المحلي. */
 export function toDateKey(value: string | null | undefined) {
   return (value ?? "").slice(0, 10);
 }
 
+export function localDateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export function todayKey() {
-  return new Date().toISOString().slice(0, 10);
+  return localDateKey(new Date());
+}
+
+export function tomorrowKey() {
+  return shiftDateKey(todayKey(), 1);
+}
+
+export function monthKey(dateKey = todayKey()) {
+  return dateKey.slice(0, 7);
+}
+
+export function shiftMonthKey(ym: string, deltaMonths: number) {
+  const [yStr, mStr] = ym.split("-");
+  const y = Number(yStr) || new Date().getFullYear();
+  const m = (Number(mStr) || 1) - 1;
+  const d = new Date(y, m + deltaMonths, 1, 12, 0, 0);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function formatArabicMonth(ym: string) {
+  try {
+    return new Date(`${ym}-15T12:00:00`).toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
+  } catch {
+    return ym;
+  }
 }
 
 export function shiftDateKey(key: string, days: number) {
   const d = new Date(`${key}T12:00:00`);
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return localDateKey(d);
 }
 
 export function formatArabicDate(key: string) {
@@ -32,6 +63,7 @@ export type RollItem = {
 };
 
 export type RollGroup = { court: string; circuit: string; items: RollItem[] };
+export type MonthRollDayGroup = { dateKey: string; label: string; items: RollItem[] };
 
 /**
  * يبني رول اليوم: يجمع جلسات يوم واحد مرتّبة حسب المحكمة ثم الدائرة ثم وقت الجلسة،
@@ -61,6 +93,23 @@ export function buildRoll(sessions: SessionRow[], cases: CaseRow[], dateKey: str
       rollNumber: index + 1,
     };
   });
+}
+
+/** يبني رول الشهر كاملاً مجمّعاً حسب التاريخ (تصاعدياً) مع رقم رول لكل يوم. */
+export function buildMonthRoll(sessions: SessionRow[], cases: CaseRow[], ym: string): MonthRollDayGroup[] {
+  const dates = Array.from(
+    new Set(
+      sessions
+        .map((s) => toDateKey(s.session_date))
+        .filter((d) => d.startsWith(ym))
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  return dates.map((dateKey) => ({
+    dateKey,
+    label: formatArabicDate(dateKey),
+    items: buildRoll(sessions, cases, dateKey),
+  }));
 }
 
 /** يجمع الرول في مجموعات حسب المحكمة/الدائرة لعرضه في أقسام. */

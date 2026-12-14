@@ -1,9 +1,7 @@
 /*
- * Service Worker — قشرة تطبيق «مكتب جاد الرب للمحاماة».
- * الهدف: جعل التطبيق يعمل على أي رابط (بما فيه مجلد الجذر) وعند إعادة التحديث،
- * لأن خدمات الاستضافة الثابتة لا تخدم index.html عند طلب المجلد مباشرة.
+ * Service Worker — قشرة تطبيق «قيد».
  */
-const CACHE = "qayd-shell-v3";
+const CACHE = "qayd-shell-v4";
 const INDEX_URL = new URL("index.html", self.registration.scope).href;
 
 self.addEventListener("install", (event) => {
@@ -17,14 +15,18 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
 });
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
-  // طلبات التنقل بين الصفحات: جرّب الشبكة، وإن فشلت اخدم قشرة التطبيق.
   if (req.mode === "navigate") {
     event.respondWith(
       (async () => {

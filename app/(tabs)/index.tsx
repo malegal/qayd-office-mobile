@@ -9,14 +9,31 @@ import { useColors } from "@/hooks/use-colors";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { getCases, getSessions, type CaseRow, type SessionRow } from "@/lib/office-lists";
 import { getCurrentMembership, type OfficeMembership } from "@/lib/office-data";
-import { buildRoll, groupRoll, formatArabicDate, shiftDateKey, todayKey, sessionTime, type RollItem } from "@/lib/office-roll";
+import {
+  buildMonthRoll,
+  buildRoll,
+  formatArabicDate,
+  formatArabicMonth,
+  groupRoll,
+  monthKey,
+  sessionTime,
+  shiftDateKey,
+  shiftMonthKey,
+  todayKey,
+  tomorrowKey,
+  type RollItem,
+} from "@/lib/office-roll";
+
+type RollScope = "today" | "tomorrow" | "month";
 
 export default function RollScreen() {
   const colors = useColors();
   const [membership, setMembership] = useState<OfficeMembership | null>(null);
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [scope, setScope] = useState<RollScope>("today");
   const [dateKey, setDateKey] = useState(todayKey());
+  const [selectedMonth, setSelectedMonth] = useState(monthKey());
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -36,7 +53,7 @@ export default function RollScreen() {
       setCases(caseRows);
       setSessions(sessionRows);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "تعذر تحميل رول اليوم.");
+      setError(e instanceof Error ? e.message : "تعذر تحميل الرول.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -50,19 +67,47 @@ export default function RollScreen() {
         if (m) load(m.office_id);
         else setLoading(false);
       })
-      .catch((e) => { setError(e instanceof Error ? e.message : "تعذر معرفة المكتب."); setLoading(false); });
+      .catch((e) => {
+        setError(e instanceof Error ? e.message : "تعذر معرفة المكتب.");
+        setLoading(false);
+      });
   }, [load]);
 
-  const refresh = () => { if (membership) { setRefreshing(true); load(membership.office_id); } };
+  const refresh = () => {
+    if (membership) {
+      setRefreshing(true);
+      load(membership.office_id);
+    }
+  };
 
-  const roll = useMemo(() => buildRoll(sessions, cases, dateKey), [sessions, cases, dateKey]);
-  const groups = useMemo(() => groupRoll(roll), [roll]);
+  const selectScope = (next: RollScope) => {
+    setScope(next);
+    if (next === "today") setDateKey(todayKey());
+    else if (next === "tomorrow") setDateKey(tomorrowKey());
+    else setSelectedMonth(monthKey());
+  };
 
-  const isToday = dateKey === todayKey();
+  const today = todayKey();
+  const tomorrow = tomorrowKey();
+  const todayCount = useMemo(() => buildRoll(sessions, cases, today).length, [sessions, cases, today]);
+  const tomorrowCount = useMemo(() => buildRoll(sessions, cases, tomorrow).length, [sessions, cases, tomorrow]);
+  const monthGroups = useMemo(() => buildMonthRoll(sessions, cases, selectedMonth), [sessions, cases, selectedMonth]);
+  const monthTotalCount = useMemo(() => monthGroups.reduce((s, g) => s + g.items.length, 0), [monthGroups]);
+
+  const dayRoll = useMemo(() => buildRoll(sessions, cases, dateKey), [sessions, cases, dateKey]);
+  const dayGroups = useMemo(() => groupRoll(dayRoll), [dayRoll]);
+
   const isManager = membership?.role === "manager";
+  const headerTitle = scope === "month" ? "رول الشهر" : dateKey === today ? "رول اليوم" : dateKey === tomorrow ? "رول غداً" : "رول الجلسات";
+  const headerSubtitle = scope === "month" ? formatArabicMonth(selectedMonth) : formatArabicDate(dateKey);
 
   if (loading) {
-    return <ScreenContainer className="items-center justify-center"><ActivityIndicator color={colors.primary} /><Text className="text-sm text-muted mt-3">جارٍ تحميل رول اليوم...</Text></ScreenContainer>;
+    return (
+      <ScreenContainer className="items-center justify-center">
+        <ActivityIndicator color={colors.primary} />
+        <Text className="text-sm text-muted mt-3">جارٍ تحميل الرول...</Text>
+      </ScreenContainer>
+    );
   }
 
   return (
@@ -75,56 +120,160 @@ export default function RollScreen() {
       >
         <View className="flex-row items-center justify-between mb-4" style={{ direction: "rtl" }}>
           <View className="flex-1">
-            <Text className="text-2xl font-bold text-foreground">رول اليوم</Text>
-            <Text className="text-sm text-muted mt-1">{formatArabicDate(dateKey)}</Text>
+            <Text className="text-2xl font-bold text-foreground">{headerTitle}</Text>
+            <Text className="text-sm text-muted mt-1">{headerSubtitle}</Text>
           </View>
           <View className="flex-row items-center gap-2">
             {isManager ? (
-              <>
-                <Pressable onPress={() => router.push("/team")} style={({ pressed }) => [{ paddingHorizontal: 12, height: 42, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
-                  <IconSymbol name="person.crop.circle" size={18} color={colors.primary} />
-                  <Text className="text-xs font-bold" style={{ color: colors.primary }}>الفريق</Text>
-                </Pressable>
-                <Pressable onPress={() => router.push("/(tabs)/notifications")} style={({ pressed }) => [{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
-                  <IconSymbol name="bell.fill" size={20} color={colors.primary} />
-                </Pressable>
-              </>
+              <Pressable
+                onPress={() => router.push("/(tabs)/notifications")}
+                style={({ pressed }) => [{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}
+              >
+                <IconSymbol name="bell.fill" size={20} color={colors.primary} />
+              </Pressable>
             ) : null}
-            <Pressable onPress={() => router.push("/(tabs)/dashboard")} style={({ pressed }) => [{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
+            <Pressable
+              onPress={() => router.push("/(tabs)/dashboard")}
+              style={({ pressed }) => [{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}
+            >
               <IconSymbol name="house.fill" size={20} color={colors.primary} />
             </Pressable>
           </View>
         </View>
 
-        <View className="flex-row items-center justify-between mb-4" style={{ direction: "rtl" }}>
-          <Pressable onPress={() => setDateKey(shiftDateKey(dateKey, -1))} style={{ paddingHorizontal: 12, height: 40, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-            <IconSymbol name="chevron.right" size={18} color={colors.primary} />
-            <Text className="text-xs font-bold" style={{ color: colors.foreground }}>السابق</Text>
-          </Pressable>
-          <Pressable onPress={() => setDateKey(todayKey())} style={{ paddingHorizontal: 18, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: isToday ? colors.primary : colors.surface, borderWidth: 1, borderColor: isToday ? colors.primary : colors.border }}>
-            <Text className="text-sm font-bold" style={{ color: isToday ? colors.background : colors.foreground }}>{isToday ? "اليوم" : "العودة لليوم"}</Text>
-          </Pressable>
-          <Pressable onPress={() => setDateKey(shiftDateKey(dateKey, 1))} style={{ paddingHorizontal: 12, height: 40, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-            <Text className="text-xs font-bold" style={{ color: colors.foreground }}>التالي</Text>
-            <IconSymbol name="chevron.left" size={18} color={colors.primary} />
-          </Pressable>
+        {/* محوّل اليوم / غداً / الشهر */}
+        <View className="flex-row mb-3" style={{ gap: 8, direction: "rtl" }}>
+          {([
+            ["today", `اليوم (${todayCount})`],
+            ["tomorrow", `غداً (${tomorrowCount})`],
+            ["month", `الشهر (${monthTotalCount})`],
+          ] as const).map(([key, label]) => {
+            const activeTab = scope === key;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => selectScope(key)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  borderRadius: 12,
+                  alignItems: "center",
+                  backgroundColor: activeTab ? colors.primary : colors.surface,
+                  borderWidth: 1,
+                  borderColor: activeTab ? colors.primary : colors.border,
+                }}
+              >
+                <Text className="text-xs font-bold" style={{ color: activeTab ? colors.background : colors.foreground }}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
+
+        {/* تنقل الأيام أو الأشهر */}
+        {scope === "month" ? (
+          <View className="flex-row items-center justify-between mb-4" style={{ direction: "rtl" }}>
+            <Pressable
+              onPress={() => setSelectedMonth(shiftMonthKey(selectedMonth, -1))}
+              style={{ paddingHorizontal: 12, height: 38, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+            >
+              <IconSymbol name="chevron.right" size={18} color={colors.primary} />
+              <Text className="text-xs font-bold text-foreground">الشهر السابق</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setSelectedMonth(monthKey())}
+              style={{ paddingHorizontal: 16, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+            >
+              <Text className="text-xs font-bold" style={{ color: colors.primary }}>{formatArabicMonth(selectedMonth)}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setSelectedMonth(shiftMonthKey(selectedMonth, 1))}
+              style={{ paddingHorizontal: 12, height: 38, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+            >
+              <Text className="text-xs font-bold text-foreground">الشهر التالي</Text>
+              <IconSymbol name="chevron.left" size={18} color={colors.primary} />
+            </Pressable>
+          </View>
+        ) : (
+          <View className="flex-row items-center justify-between mb-4" style={{ direction: "rtl" }}>
+            <Pressable
+              onPress={() => {
+                const next = shiftDateKey(dateKey, -1);
+                setDateKey(next);
+                if (next === today) setScope("today");
+                else if (next === tomorrow) setScope("tomorrow");
+              }}
+              style={{ paddingHorizontal: 12, height: 38, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+            >
+              <IconSymbol name="chevron.right" size={18} color={colors.primary} />
+              <Text className="text-xs font-bold text-foreground">اليوم السابق</Text>
+            </Pressable>
+            <Text className="text-xs font-bold text-muted">{dateKey}</Text>
+            <Pressable
+              onPress={() => {
+                const next = shiftDateKey(dateKey, 1);
+                setDateKey(next);
+                if (next === today) setScope("today");
+                else if (next === tomorrow) setScope("tomorrow");
+              }}
+              style={{ paddingHorizontal: 12, height: 38, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+            >
+              <Text className="text-xs font-bold text-foreground">اليوم التالي</Text>
+              <IconSymbol name="chevron.left" size={18} color={colors.primary} />
+            </Pressable>
+          </View>
+        )}
 
         <View className="rounded-2xl px-4 py-3 mb-4 flex-row items-center justify-between" style={{ backgroundColor: offline.isOnline ? `${colors.success}18` : `${colors.warning}22`, direction: "rtl" }}>
-          <Text className="text-xs font-bold" style={{ color: offline.isOnline ? colors.success : colors.warning }}>{offline.isOnline ? "متصل" : "غير متصل — يعمل دون اتصال"}</Text>
-          <Text className="text-xs text-muted">{roll.length} جلسة اليوم{offline.pending > 0 ? ` · ${offline.pending} معلقة` : ""}</Text>
+          <Text className="text-xs font-bold" style={{ color: offline.isOnline ? colors.success : colors.warning }}>
+            {offline.isOnline ? "متصل" : "غير متصل — يعمل دون اتصال"}
+          </Text>
+          <Text className="text-xs text-muted">
+            {scope === "month" ? `${monthTotalCount} جلسة في الشهر` : `${dayRoll.length} جلسة`}
+            {offline.pending > 0 ? ` · ${offline.pending} معلقة` : ""}
+          </Text>
         </View>
 
-        {error ? <View className="rounded-2xl p-4 mb-4" style={{ backgroundColor: `${colors.error}18`, borderWidth: 1, borderColor: `${colors.error}55`, direction: "rtl" }}><Text className="text-sm" style={{ color: colors.error }}>{error}</Text><Pressable onPress={refresh} style={{ marginTop: 8, alignSelf: "flex-start" }}><Text className="text-sm font-bold" style={{ color: colors.primary }}>إعادة المحاولة</Text></Pressable></View> : null}
+        {error ? (
+          <View className="rounded-2xl p-4 mb-4" style={{ backgroundColor: `${colors.error}18`, borderWidth: 1, borderColor: `${colors.error}55`, direction: "rtl" }}>
+            <Text className="text-sm" style={{ color: colors.error }}>{error}</Text>
+            <Pressable onPress={refresh} style={{ marginTop: 8, alignSelf: "flex-start" }}>
+              <Text className="text-sm font-bold" style={{ color: colors.primary }}>إعادة المحاولة</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
-        {!roll.length ? (
+        {scope === "month" ? (
+          !monthGroups.length ? (
+            <View className="rounded-3xl p-8 items-center" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+              <IconSymbol name="calendar" size={40} color={colors.primary} />
+              <Text className="text-base font-bold text-foreground mt-4">لا توجد جلسات في هذا الشهر</Text>
+            </View>
+          ) : (
+            monthGroups.map((dayGroup) => (
+              <View key={dayGroup.dateKey} className="mb-5">
+                <View className="flex-row items-center justify-between mb-2 px-1" style={{ direction: "rtl" }}>
+                  <View className="flex-row items-center">
+                    <IconSymbol name="calendar" size={16} color={colors.primary} />
+                    <Text className="text-sm font-bold text-foreground mr-2">{dayGroup.label}</Text>
+                  </View>
+                  <Text className="text-xs text-muted">{dayGroup.items.length} جلسة</Text>
+                </View>
+                {dayGroup.items.map((item) => (
+                  <RollCard key={item.session.id} item={item} colors={colors} canEdit={isManager || !item.session.decision} onTransfer={() => setActive(item)} />
+                ))}
+              </View>
+            ))
+          )
+        ) : !dayRoll.length ? (
           <View className="rounded-3xl p-8 items-center" style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
             <IconSymbol name="building.columns.fill" size={40} color={colors.primary} />
             <Text className="text-base font-bold text-foreground mt-4">لا توجد جلسات في هذا اليوم</Text>
-            <Text className="text-sm text-muted mt-2 text-center">تنقّل بين الأيام أو ابحث عن قضية من تبويب القضايا لترحيل جلسة.</Text>
+            <Text className="text-sm text-muted mt-2 text-center">تنقّل بين اليوم وغداً والشهر أو ابحث عن قضية من تبويب القضايا لترحيل جلسة.</Text>
           </View>
         ) : (
-          groups.map((group) => (
+          dayGroups.map((group) => (
             <View key={`${group.court}-${group.circuit}`} className="mb-5">
               <View className="flex-row items-center mb-3" style={{ direction: "rtl" }}>
                 <IconSymbol name="building.columns.fill" size={18} color={colors.primary} />
@@ -140,7 +289,7 @@ export default function RollScreen() {
       </ScrollView>
 
       {toast ? (
-        <View style={{ position: "absolute", bottom: 18, left: 20, right: 20, backgroundColor: colors.success, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center", shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 8 }}>
+        <View style={{ position: "absolute", bottom: 18, left: 20, right: 20, backgroundColor: colors.success, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center" }}>
           <Text className="text-sm font-bold" style={{ color: "#fff" }}>{toast}</Text>
         </View>
       ) : null}
@@ -175,13 +324,21 @@ function RollCard({ item, colors, canEdit, onTransfer }: { item: RollItem; color
           </View>
           <Text className="text-xs text-muted mt-1">القضية: {c?.case_number || c?.case_code || "غير مسجل"}{c?.case_year ? ` / ${c.case_year}` : ""}</Text>
           <Text className="text-xs text-muted mt-1">{item.court} · {item.circuit}{time ? ` · ${time}` : ""}</Text>
-          <Text className="text-xs mt-1" style={{ color: done ? colors.success : colors.muted }}>{done ? `القرار: ${item.session.decision}` : `الحالة: ${item.session.case_status || "غير محددة"}`}</Text>
+          {item.session.required_action ? <Text className="text-xs mt-1" style={{ color: colors.primary }}>المطلوب: {item.session.required_action}</Text> : null}
+          <Text className="text-xs mt-1" style={{ color: done ? colors.success : colors.muted }}>
+            {done ? `القرار: ${item.session.decision}` : `الحالة: ${item.session.case_status || "غير محددة"}`}
+          </Text>
         </View>
       </View>
-      {canEdit ? <Pressable onPress={onTransfer} style={({ pressed }) => [{ marginTop: 12, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 11, alignItems: "center", flexDirection: "row", justifyContent: "center", opacity: pressed ? 0.8 : 1 }]}>
-        <IconSymbol name="building.columns.fill" size={18} color={colors.surface} />
-        <Text className="text-sm font-bold mr-2" style={{ color: colors.surface }}>{done ? "تعديل القرار / ترحيل" : "إثبات القرار والترحيل"}</Text>
-      </Pressable> : <Text className="text-xs mt-3 text-muted" style={{ textAlign: "center" }}>تم تسجيل القرار — بانتظار اعتماد المالك</Text>}
+      {canEdit ? (
+        <Pressable
+          onPress={onTransfer}
+          style={({ pressed }) => [{ marginTop: 12, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 11, alignItems: "center", flexDirection: "row", justifyContent: "center", opacity: pressed ? 0.8 : 1 }]}
+        >
+          <IconSymbol name="building.columns.fill" size={18} color={colors.surface} />
+          <Text className="text-sm font-bold mr-2" style={{ color: colors.surface }}>{done ? "تعديل القرار / ترحيل" : "إثبات القرار والترحيل"}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

@@ -30,7 +30,7 @@ export default function TabLayout() {
   const { session, loading: authLoading } = useSupabaseAuth();
   const insets = useSafeAreaInsets();
   const bottomPadding = Platform.OS === "web" ? 12 : Math.max(insets.bottom, 8);
-  const tabBarHeight = 56 + bottomPadding;
+  const tabBarHeight = 58 + bottomPadding;
   const [membership, setMembership] = useState<OfficeMembership | null | undefined>(undefined);
   const [dbReady, setDbReady] = useState(false);
 
@@ -74,18 +74,20 @@ export default function TabLayout() {
           },
         }}
       >
-        <Tabs.Screen name="index" options={{ title: "الرول", tabBarIcon: ({ color }) => <IconSymbol size={26} name="building.columns.fill" color={color} /> }} />
-        <Tabs.Screen name="cases" options={{ title: "القضايا", tabBarIcon: ({ color }) => <IconSymbol size={26} name="briefcase.fill" color={color} /> }} />
-        <Tabs.Screen name="tasks" options={{ title: "المهام", tabBarIcon: ({ color }) => <IconSymbol size={26} name="checklist" color={color} /> }} />
-        <Tabs.Screen name="notifications" options={{ title: "الإشعارات", href: isManager ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="bell.fill" color={color} /> }} />
-        <Tabs.Screen name="finance" options={{ title: "المالية", href: isManager ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="chart.bar.fill" color={color} /> }} />
-        <Tabs.Screen name="expenses" options={{ title: "المصروفات", href: null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="wallet.pass.fill" color={color} /> }} />
-        <Tabs.Screen name="dashboard" options={{ title: "الرئيسية", href: null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="house.fill" color={color} /> }} />
-        <Tabs.Screen name="quick-actions" options={{ title: "إضافة", href: null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="plus.circle" color={color} /> }} />
-        <Tabs.Screen name="sessions" options={{ title: "الجلسات", href: null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="calendar.badge.clock" color={color} /> }} />
-        <Tabs.Screen name="files" options={{ title: "الملفات", href: null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="folder.fill" color={color} /> }} />
-        <Tabs.Screen name="legal-files" options={{ title: "الملفات القانونية", href: null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="folder.badge.plus" color={color} /> }} />
-        <Tabs.Screen name="pending" options={{ title: "المعلقة", href: null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="clock.fill" color={color} /> }} />
+        <Tabs.Screen name="index" options={{ title: "الرول", tabBarIcon: ({ color }) => <IconSymbol size={24} name="building.columns.fill" color={color} /> }} />
+        <Tabs.Screen name="cases" options={{ title: "القضايا", tabBarIcon: ({ color }) => <IconSymbol size={24} name="briefcase.fill" color={color} /> }} />
+        <Tabs.Screen name="tasks" options={{ title: "المواعيد والمهام", tabBarIcon: ({ color }) => <IconSymbol size={24} name="calendar.badge.clock" color={color} /> }} />
+        <Tabs.Screen name="finance" options={{ title: "المالية", href: isManager ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="wallet.pass.fill" color={color} /> }} />
+        <Tabs.Screen name="portal-messages" options={{ title: "رسائل الموقع", href: isManager ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="envelope.fill" color={color} /> }} />
+
+        <Tabs.Screen name="notifications" options={{ title: "الإشعارات", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="bell.fill" color={color} /> }} />
+        <Tabs.Screen name="expenses" options={{ title: "المصروفات", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="wallet.pass.fill" color={color} /> }} />
+        <Tabs.Screen name="dashboard" options={{ title: "الرئيسية", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="house.fill" color={color} /> }} />
+        <Tabs.Screen name="quick-actions" options={{ title: "إضافة", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="plus.circle" color={color} /> }} />
+        <Tabs.Screen name="sessions" options={{ title: "الجلسات", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="calendar.badge.clock" color={color} /> }} />
+        <Tabs.Screen name="files" options={{ title: "الملفات", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="folder.fill" color={color} /> }} />
+        <Tabs.Screen name="legal-files" options={{ title: "الملفات القانونية", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="folder.badge.plus" color={color} /> }} />
+        <Tabs.Screen name="pending" options={{ title: "المعلقة", href: null, tabBarIcon: ({ color }) => <IconSymbol size={24} name="clock.fill" color={color} /> }} />
       </Tabs>
     </>
   );

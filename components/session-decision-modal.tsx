@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Field, DateField, SelectField } from "@/components/form-fields";
 import { IconSymbol } from "@/components/ui/icon-symbol";
@@ -7,6 +7,7 @@ import { useColors } from "@/hooks/use-colors";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { queueSessionDecision } from "@/lib/office-actions";
 import { shiftDateKey, todayKey, type RollItem } from "@/lib/office-roll";
+import { buildSessionWhatsAppMessage, buildWhatsAppUrl } from "@/lib/client-notify";
 
 const STATUSES = ["مؤجلة", "حكم", "حجز للحكم", "مشطوبة", "موقوفة", "شطب جزئي"];
 const QUICK_PRESETS = [
@@ -41,17 +42,19 @@ export function SessionDecisionModal({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState("");
+  const [savedNotifyUrl, setSavedNotifyUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible && item) {
-      setDecision("");
-      setCaseStatus("مؤجلة");
+      setDecision(item.session.decision ?? "");
+      setCaseStatus(item.session.case_status || "مؤجلة");
       setNextDate(shiftDateKey(todayKey(), 30));
-      setRequiredAction("");
+      setRequiredAction(item.session.required_action ?? "");
       setNotes("");
       setPhoto(null);
       setError("");
       setDone("");
+      setSavedNotifyUrl(null);
     }
   }, [visible, item]);
 
@@ -101,13 +104,27 @@ export function SessionDecisionModal({
         notes: notes.trim(),
         attachment: photo,
       });
+
+      const msg = buildSessionWhatsAppMessage({
+        clientName: item.case?.client_name,
+        fileCode: item.case?.main_file_code || item.case?.case_code,
+        caseNumber: item.case?.case_number ? `${item.case.case_number}${item.case.case_year ? `/${item.case.case_year}` : ""}` : null,
+        courtName: item.court,
+        decision: decision.trim(),
+        nextDate,
+        requiredAction: requiredAction.trim() || null,
+      });
+      const waUrl = buildWhatsAppUrl(item.case?.client_phone, msg);
+      setSavedNotifyUrl(waUrl);
       setDone(
         offline.isOnline
-          ? "تم إرسال القرار والترحيل لمركز اعتماد المالك."
-          : "تم الحفظ محليًا؛ ستُرسل العملية عند عودة الاتصال.",
+          ? "تم حفظ القرار وترحيل الجلسة في قيد مباشرةً ✓"
+          : "تم الحفظ محلياً؛ سيتم الترحيل تلقائياً عند عودة الاتصال ✓",
       );
       onSubmitted?.();
-      setTimeout(() => onClose(), 700);
+      if (!waUrl) {
+        setTimeout(() => onClose(), 700);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر حفظ القرار والترحيل.");
     } finally {
@@ -185,12 +202,27 @@ export function SessionDecisionModal({
             </View>
 
             {error ? <Text className="text-sm mb-3" style={{ color: colors.error }}>{error}</Text> : null}
-            {done ? <Text className="text-sm mb-3" style={{ color: colors.success }}>{done}</Text> : null}
+            {done ? <Text className="text-sm font-bold mb-3" style={{ color: colors.success }}>{done}</Text> : null}
           </ScrollView>
 
-          <Pressable onPress={submit} disabled={saving} style={{ backgroundColor: colors.primary, borderRadius: 16, paddingVertical: 15, alignItems: "center", opacity: saving ? 0.6 : 1 }}>
-            {saving ? <ActivityIndicator color={colors.background} /> : <Text className="text-base font-bold" style={{ color: colors.background }}>تأكيد القرار والترحيل</Text>}
-          </Pressable>
+          {savedNotifyUrl ? (
+            <View style={{ gap: 8 }}>
+              <Pressable
+                onPress={() => Linking.openURL(savedNotifyUrl)}
+                style={{ backgroundColor: "#16A34A", borderRadius: 16, paddingVertical: 14, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 8 }}
+              >
+                <IconSymbol name="message.fill" size={20} color="#fff" />
+                <Text className="text-base font-bold" style={{ color: "#fff" }}>تنبيه العميل عبر واتساب الآن</Text>
+              </Pressable>
+              <Pressable onPress={onClose} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingVertical: 12, alignItems: "center" }}>
+                <Text className="text-sm font-bold text-foreground">إغلاق</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable onPress={submit} disabled={saving} style={{ backgroundColor: colors.primary, borderRadius: 16, paddingVertical: 15, alignItems: "center", opacity: saving ? 0.6 : 1 }}>
+              {saving ? <ActivityIndicator color={colors.background} /> : <Text className="text-base font-bold" style={{ color: colors.background }}>تأكيد القرار والترحيل</Text>}
+            </Pressable>
+          )}
         </View>
       </View>
     </Modal>
