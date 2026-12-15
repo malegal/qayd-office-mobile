@@ -1,5 +1,11 @@
 export const CLIENT_PORTAL_URL = "https://jadelrablaw.vercel.app/client-inquiry";
 
+export function buildPortalUrl(fileCode?: string | null): string {
+  const code = fileCode?.trim();
+  if (!code) return CLIENT_PORTAL_URL;
+  return `${CLIENT_PORTAL_URL}?code=${encodeURIComponent(code)}`;
+}
+
 export function normalizeEgyptWhatsApp(phone?: string | null): string | null {
   if (!phone) return null;
   const digits = phone.replace(/\D+/g, "");
@@ -28,15 +34,15 @@ export function buildSessionWhatsAppMessage(params: {
   requiredAction?: string | null;
 }): string {
   const name = (params.clientName || "موكلنا الكريم").trim();
+  const url = buildPortalUrl(params.fileCode);
   const lines: string[] = [
     `تحية طيبة أ/ ${name}،`,
-    `نحيطكم علماً بتحديث جلسة ملفكم${params.courtName ? ` (${params.courtName})` : ""}${params.caseNumber ? ` — دعوى رقم ${params.caseNumber}` : ""}:`,
+    `نحيطكم علماً بتسجيل تحديث جديد على ملفكم (ترحيل جلسة / قرار)${params.caseNumber ? ` — دعوى رقم ${params.caseNumber}` : ""}.`,
+    `للاطلاع على القرار وموعد الجلسة القادمة والمطلوب اضغط على الرابط التالي:`,
+    url,
   ];
-  if (params.decision) lines.push(`• القرار: ${params.decision}`);
-  if (params.nextDate) lines.push(`• الجلسة القادمة: ${params.nextDate}`);
-  if (params.requiredAction) lines.push(`• المطلوب من سيادتكم: ${params.requiredAction}`);
   if (params.fileCode) {
-    lines.push(`\nللاطلاع على التفاصيل أو إرسال مستند عبر بوابة العميل:\n${CLIENT_PORTAL_URL}\nكود الملف: ${params.fileCode}`);
+    lines.push(`(كود الملف مُعبأ تلقائياً؛ أدخل رقم هاتفك المسجل لدينا واضغط استعلام).`);
   }
   return lines.join("\n");
 }
@@ -48,13 +54,15 @@ export function buildCaseUpdateWhatsAppMessage(params: {
   updateText: string;
 }): string {
   const name = (params.clientName || "موكلنا الكريم").trim();
+  const url = buildPortalUrl(params.fileCode);
   const lines: string[] = [
     `تحية طيبة أ/ ${name}،`,
-    `نحيطكم علماً بتحديث جديد على ملفكم${params.caseNumber ? ` (دعوى رقم ${params.caseNumber})` : ""}:`,
-    params.updateText.trim(),
+    `نحيطكم علماً بتسجيل تحديث جديد على ملفكم${params.caseNumber ? ` — دعوى رقم ${params.caseNumber}` : ""}.`,
+    `للاطلاع على التفاصيل عبر بوابة العميل اضغط على الرابط التالي:`,
+    url,
   ];
   if (params.fileCode) {
-    lines.push(`\nلمتابعة الملف عبر بوابة العميل:\n${CLIENT_PORTAL_URL}\nكود الملف: ${params.fileCode}`);
+    lines.push(`(كود الملف مُعبأ تلقائياً؛ أدخل رقم هاتفك المسجل لدينا واضغط استعلام).`);
   }
   return lines.join("\n");
 }
@@ -66,13 +74,15 @@ export function buildPortalReplyWhatsAppMessage(params: {
   replyText: string;
 }): string {
   const name = (params.clientName || "موكلنا الكريم").trim();
+  const url = buildPortalUrl(params.fileCode);
   const lines: string[] = [
     `تحية طيبة أ/ ${name}،`,
-    `رداً على رسالتكم عبر بوابة العميل${params.referenceCode ? ` (مرجع ${params.referenceCode})` : ""}:`,
-    params.replyText.trim(),
+    `تم الرد على استفساركم عبر بوابة العميل${params.referenceCode ? ` (مرجع ${params.referenceCode})` : ""}.`,
+    `للاطلاع على الرد اضغط على الرابط التالي:`,
+    url,
   ];
   if (params.fileCode) {
-    lines.push(`\nرابط البوابة: ${CLIENT_PORTAL_URL}\nكود الملف: ${params.fileCode}`);
+    lines.push(`(كود الملف مُعبأ تلقائياً؛ أدخل رقم هاتفك المسجل لدينا واضغط استعلام).`);
   }
   return lines.join("\n");
 }
