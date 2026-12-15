@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { ScreenContainer } from "@/components/screen-container";
 import { SessionDecisionModal } from "@/components/session-decision-modal";
+import { RollEntryModal } from "@/components/roll-entry-modal";
 import { useColors } from "@/hooks/use-colors";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { getCases, getSessions, type CaseRow, type SessionRow } from "@/lib/office-lists";
@@ -40,6 +41,7 @@ export default function RollScreen() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [active, setActive] = useState<RollItem | null>(null);
+  const [entryOpen, setEntryOpen] = useState(false);
   const [showBioBanner, setShowBioBanner] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
   const offline = useOfflineSync(membership?.office_id);
@@ -135,6 +137,13 @@ export default function RollScreen() {
             <Text className="text-sm text-muted mt-1">{headerSubtitle}</Text>
           </View>
           <View className="flex-row items-center gap-2">
+            <Pressable
+              onPress={() => setEntryOpen(true)}
+              style={({ pressed }) => [{ paddingHorizontal: 12, height: 42, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.primary }, pressed && { opacity: 0.8 }]}
+            >
+              <IconSymbol name="plus" size={18} color={colors.background} />
+              <Text className="text-xs font-bold" style={{ color: colors.background }}>إدخال رول</Text>
+            </Pressable>
             {isManager ? (
               <Pressable
                 onPress={() => router.push("/(tabs)/notifications")}
@@ -342,6 +351,18 @@ export default function RollScreen() {
           <Text className="text-sm font-bold" style={{ color: "#fff" }}>{toast}</Text>
         </View>
       ) : null}
+
+      <RollEntryModal
+        visible={entryOpen}
+        onClose={() => setEntryOpen(false)}
+        officeId={membership?.office_id ?? ""}
+        initialDate={scope === "tomorrow" ? tomorrow : dateKey}
+        cases={cases}
+        onAdded={() => {
+          refresh();
+          showToast("تمت إضافة الجلسة للرول بنجاح ✓");
+        }}
+      />
 
       <SessionDecisionModal
         visible={Boolean(active)}

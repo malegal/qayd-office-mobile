@@ -243,3 +243,58 @@ export async function queuePayment(officeId: string, input: { caseId: string; am
   await queue(officeId, { officeId, entityType: "payments", entityId: uuid(), operation: "insert", baseUpdatedAt: null, payload: { case_id: input.caseId, amount: input.amount, date: input.date, note: input.note ?? "" } });
   return queueIncome(officeId, { caseId: input.caseId, amount: input.amount, transactionDate: input.date, category: "دفعة أتعاب", description: input.note, scope: "case" });
 }
+
+
+const CASE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generateUnguessableCaseCode(prefix = "MJ"): string {
+  const bytes = new Uint32Array(8);
+  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.getRandomValues === "function") {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 8; i++) bytes[i] = Math.floor(Math.random() * 0xffffffff);
+  }
+  let suffix = "";
+  for (let i = 0; i < 8; i++) suffix += CASE_CODE_ALPHABET.charAt(bytes[i] % CASE_CODE_ALPHABET.length);
+  return `${prefix}-${suffix}`;
+}
+
+export async function queueNewCase(
+  officeId: string,
+  input: {
+    clientName: string;
+    clientPhone?: string;
+    opponentName?: string;
+    caseNumber?: string;
+    caseYear?: string;
+    courtName?: string;
+    circuit?: string;
+    caseSubject?: string;
+  },
+) {
+  const caseId = uuid();
+  const code = generateUnguessableCaseCode("MJ");
+  await queue(officeId, {
+    officeId,
+    entityType: "cases",
+    entityId: caseId,
+    operation: "insert",
+    baseUpdatedAt: null,
+    payload: {
+      client_name: input.clientName.trim(),
+      client_phone: input.clientPhone?.trim() || null,
+      opponent_name: input.opponentName?.trim() || null,
+      case_number: input.caseNumber?.trim() || null,
+      case_year: input.caseYear?.trim() || String(new Date().getFullYear()),
+      court_name: input.courtName?.trim() || null,
+      circuit: input.circuit?.trim() || null,
+      case_subject: input.caseSubject?.trim() || null,
+      case_code: code,
+      main_file_code: code,
+      proceeding_type: "first_instance",
+      importance: "normal",
+      archived: 0,
+    },
+  });
+  return { id: caseId, case_code: code };
+}
