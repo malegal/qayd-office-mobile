@@ -6,6 +6,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { ScreenContainer } from "@/components/screen-container";
 import { SessionDecisionModal } from "@/components/session-decision-modal";
 import { RollEntryModal } from "@/components/roll-entry-modal";
+import { PwaInstallBanner } from "@/components/pwa-install-banner";
 import { useColors } from "@/hooks/use-colors";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { getCases, getSessions, type CaseRow, type SessionRow } from "@/lib/office-lists";
@@ -254,6 +255,8 @@ export default function RollScreen() {
             {offline.pending > 0 ? ` · ${offline.pending} معلقة` : ""}
           </Text>
         </View>
+
+        <PwaInstallBanner />
 
         {showBioBanner ? (
           <View className="rounded-2xl p-3.5 mb-4 flex-row items-center justify-between" style={{ backgroundColor: "#101b2d", borderWidth: 1, borderColor: "#C9A24D", direction: "rtl" }}>

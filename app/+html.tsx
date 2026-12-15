@@ -11,9 +11,16 @@ const bootScript = `
     }
   } catch (e) {}
 
+  window.__qaydInstallPrompt = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    window.__qaydInstallPrompt = e;
+    window.dispatchEvent(new Event("qayd-install-ready"));
+  });
+
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("sw.js").catch(function () {});
+      navigator.serviceWorker.register("/sw.js").catch(function () {});
     });
   }
 })();
